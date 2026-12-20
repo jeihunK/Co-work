@@ -1,0 +1,186 @@
+# Optional OpenAI Codex automated PR review.
+#
+# This workflow is intentionally inert until the repository owner opts in.
+# Until then, jobs are skipped and CI will not fail because of a missing key.
+#
+# How to enable:
+#   1. Add a GitHub Actions secret named OPENAI_API_KEY
+#      Settings → Secrets and variables → Actions → Secrets
+#   2. Add a GitHub Actions variable named ENABLE_CODEX_REVIEW with value true
+#      Settings → Secrets and variables → Actions → Variables
+#   3. Re-run this workflow, or open/update a pull request
+#
+# Manual run: Actions → Codex PR Review → Run workflow → enter the PR number
+#
+# Docs: docs/MCP_SETUP.md
+
+name: Codex PR Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Pull request number to review
+        required: true
+        type: string
+
+# Skip drafts on pull_request. Manual runs can still review a draft by number.
+# The ENABLE_CODEX_REVIEW guard is the opt-in switch; keep it so this file
+# can live on main without requiring OPENAI_API_KEY.
+jobs:
+  resolve-pr:
+    name: Resolve pull request
+    if: >-
+      vars.ENABLE_CODEX_REVIEW == 'true'
+      && (github.event_name == 'workflow_dispatch'
+          || github.event.pull_request.draft == false)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      number: ${{ steps.pr.outputs.number }}
+      base_ref: ${{ steps.pr.outputs.base_ref }}
+      base_sha: ${{ steps.pr.outputs.base_sha }}
+      head_sha: ${{ steps.pr.outputs.head_sha }}
+    steps:
+      - name: Load pull request metadata
+        id: pr
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const rawNumber =
+              context.payload.pull_request?.number ??
+              context.payload.inputs?.pr_number;
+            const prNumber = Number(rawNumber);
+            if (!Number.isInteger(prNumber) || prNumber <= 0) {
+              core.setFailed('A valid pull request number is required.');
+              return;
+            }
+
+            const { data: pr } = await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: prNumber,
+            });
+
+            core.setOutput('number', String(pr.number));
+            core.setOutput('base_ref', pr.base.ref);
+            core.setOutput('base_sha', pr.base.sha);
+            core.setOutput('head_sha', pr.head.sha);
+
+  codex:
+    name: Run Codex review
+    needs: resolve-pr
+    if: vars.ENABLE_CODEX_REVIEW == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      final_message: ${{ steps.run_codex.outputs.final-message }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: refs/pull/${{ needs.resolve-pr.outputs.number }}/merge
+          persist-credentials: false
+
+      - name: Pre-fetch base and head refs for the PR
+        env:
+          PR_BASE_REF: ${{ needs.resolve-pr.outputs.base_ref }}
+          PR_NUMBER: ${{ needs.resolve-pr.outputs.number }}
+        run: |
+          git fetch --no-tags origin \
+            "$PR_BASE_REF" \
+            "+refs/pull/$PR_NUMBER/head"
+
+      - name: Ensure OPENAI_API_KEY is configured
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          if [ -z "$OPENAI_API_KEY" ]; then
+            echo "OPENAI_API_KEY is missing. Add the repository secret, or set ENABLE_CODEX_REVIEW to false to skip this workflow."
+            exit 1
+          fi
+
+      - name: Write review prompt
+        uses: actions/github-script@v7
+        env:
+          PR_NUMBER: ${{ needs.resolve-pr.outputs.number }}
+          BASE_SHA: ${{ needs.resolve-pr.outputs.base_sha }}
+          HEAD_SHA: ${{ needs.resolve-pr.outputs.head_sha }}
+        with:
+          script: |
+            const fs = require('fs');
+            const prNumber = Number(process.env.PR_NUMBER);
+            const { data: pr } = await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: prNumber,
+            });
+
+            const prompt = [
+              `This is PR #${pr.number} for ${context.repo.owner}/${context.repo.repo}.`,
+              '',
+              'Review ONLY the changes introduced by the PR. Inspect:',
+              `  git log --oneline ${process.env.BASE_SHA}...${process.env.HEAD_SHA}`,
+              `  git diff ${process.env.BASE_SHA}...${process.env.HEAD_SHA}`,
+              '',
+              'Write the review in Korean. Keep English for code identifiers, file paths, and labels.',
+              'Cover: summary, correctness, tests, security, and Co-work handoff quality',
+              '(Issue reference, verification notes, and next-step request).',
+              'Be concise and specific. Do not request secrets or print credentials.',
+              '',
+              'Pull request title and body:',
+              '----',
+              pr.title ?? '',
+              '',
+              pr.body ?? '',
+            ].join('\n');
+
+            fs.writeFileSync('.codex-review-prompt.md', prompt);
+
+      - name: Run Codex
+        id: run_codex
+        uses: openai/codex-action@v1
+        with:
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          permission-profile: ":workspace"
+          prompt-file: .codex-review-prompt.md
+
+  post_feedback:
+    name: Post Codex feedback
+    needs: [resolve-pr, codex]
+    if: >-
+      vars.ENABLE_CODEX_REVIEW == 'true'
+      && needs.codex.outputs.final_message != ''
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Report Codex feedback
+        uses: actions/github-script@v7
+        env:
+          CODEX_FINAL_MESSAGE: ${{ needs.codex.outputs.final_message }}
+          PR_NUMBER: ${{ needs.resolve-pr.outputs.number }}
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const prNumber = Number(process.env.PR_NUMBER);
+            const body = [
+              '## Codex automated review',
+              '',
+              process.env.CODEX_FINAL_MESSAGE,
+              '',
+              '_Optional review from `.github/workflows/codex-review.yml`. Human or owner review is still required before merge._',
+            ].join('\n');
+
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: prNumber,
+              body,
+            });
