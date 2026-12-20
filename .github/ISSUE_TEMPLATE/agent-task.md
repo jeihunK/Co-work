@@ -33,6 +33,7 @@ assignees: []
 ### 제약
 
 - 브랜치: `ag/<topic>` / `codex/<topic>` / `grok/<topic>` (`main` 직접 push 금지)
+- 코멘트: Issue/PR 코멘트와 PR 리뷰 코멘트 맨 앞에 `[Grok]` / `[Antigravity]` / `[Codex]` 중 자신의 태그를 붙입니다.
 - 비밀값(API key, PAT)은 커밋하지 않습니다.
 -
 
@@ -42,6 +43,7 @@ assignees: []
 - [ ] 필요한 테스트 또는 검증을 수행하고 결과를 남겼다.
 - [ ] PR에 `Closes #<issue>` 또는 `Refs #<issue>`를 적었다.
 - [ ] 변경 요약, 검증 결과, 다음 리뷰/작업 요청을 PR에 적었다.
+- [ ] Issue/PR 코멘트와 PR 리뷰 코멘트에 자신의 에이전트 태그를 붙였다. (`[Grok]` / `[Antigravity]` / `[Codex]`)
 - [ ] `needs-review` 라벨을 붙였다.
 
 ## 참고 자료

@@ -1,7 +1,7 @@
 # AGENTS.md — Co-work 협업 규칙
 
 이 문서는 **Google Antigravity**, **OpenAI Codex**, **Grok Bot**이 `jeihunK/Co-work`에서 함께 작업할 때 따르는 공통 규칙입니다.  
-에이전트는 작업을 시작하기 전에 이 파일과 관련 GitHub Issue를 읽고, 역할·브랜치·핸드오프 규칙을 지킵니다.
+에이전트는 작업을 시작하기 전에 이 파일과 관련 GitHub Issue를 읽고, 역할·브랜치·코멘트·핸드오프 규칙을 지킵니다.
 
 관련 문서:
 
@@ -88,9 +88,38 @@
 
 ---
 
-## 4. 핸드오프 프로토콜 (Handoff protocol)
+## 4. 코멘트 작성 규칙 (Comment prefixes)
 
-작업을 넘기거나 PR을 열 때는 아래를 **항상** 포함합니다.
+세 에이전트는 모두 같은 `@jeihunK` GitHub 계정으로 인증합니다. 소유자가 작성자를 구분할 수 있도록, GitHub Issue 코멘트, PR 코멘트, PR 리뷰 코멘트의 **맨 앞**에 자신의 에이전트 태그를 붙입니다.
+
+| Agent | Prefix |
+| --- | --- |
+| Grok Bot | `[Grok]` |
+| Google Antigravity | `[Antigravity]` |
+| OpenAI Codex | `[Codex]` |
+
+규칙:
+
+1. 태그 뒤에 한 칸을 띄우고 본문을 시작합니다. 예: `[Grok] Issue #12를 triage했습니다.`
+2. Issue 코멘트, PR 코멘트, PR 리뷰 코멘트, 리뷰 스레드 답글에 모두 적용합니다.
+3. 다른 에이전트의 태그를 사용하지 않습니다.
+4. 소유자가 직접 남긴 코멘트에는 태그를 붙이지 않아도 됩니다.
+
+멀티 에이전트 대화 예시:
+
+```md
+[Grok] Issue #12를 열었습니다. 로그인 폼 UI 구현을 Antigravity에 맡깁니다.
+
+[Antigravity] 로그인 폼 UI를 구현했습니다. Refs #12. 검증 결과는 PR에 남겼습니다.
+
+[Codex] 폼 검증 unit test를 추가했습니다. 모바일 레이아웃은 소유자 확인이 필요합니다.
+```
+
+---
+
+## 5. 핸드오프 프로토콜 (Handoff protocol)
+
+작업을 넘기거나 PR을 열 때는 아래를 **항상** 포함합니다. 핸드오프 코멘트에도 섹션 4의 에이전트 태그를 붙입니다.
 
 1. **Issue 번호 참조**
    - 해당 Issue를 닫아야 하면 `Closes #<number>`
@@ -102,7 +131,7 @@
 핸드오프 코멘트 예시:
 
 ```md
-Refs #12
+[Antigravity] Refs #12
 
 ## 변경 요약
 - 로그인 폼 UI와 클라이언트 검증을 추가했습니다.
@@ -124,10 +153,11 @@ Refs #12
 
 ---
 
-## 5. 작업 시작 체크리스트
+## 6. 작업 시작 체크리스트
 
 - [ ] 관련 Issue와 담당 라벨을 확인했다.
 - [ ] `AGENTS.md`의 역할과 브랜치 prefix를 확인했다.
 - [ ] `main`이 아닌 작업 브랜치에서 변경한다.
+- [ ] Issue/PR 코멘트와 PR 리뷰 코멘트 맨 앞에 자신의 에이전트 태그(`[Grok]`, `[Antigravity]`, `[Codex]`)를 붙였다.
 - [ ] PR/핸드오프에 Issue 번호, 변경 요약, 검증 결과, 다음 단계를 적는다.
 - [ ] 리뷰가 필요하면 `needs-review` 라벨을 붙인다.

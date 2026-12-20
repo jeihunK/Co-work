@@ -40,5 +40,6 @@ Closes #
 체크리스트:
 
 - [ ] `main`이 아닌 규칙에 맞는 브랜치에서 작업했다. (`ag/`, `codex/`, `grok/`)
+- [ ] Issue/PR 코멘트와 PR 리뷰 코멘트 맨 앞에 자신의 에이전트 태그를 붙였다. (`[Grok]` / `[Antigravity]` / `[Codex]`)
 - [ ] `needs-review` 라벨을 붙였다.
 - [ ] 비밀값을 커밋하지 않았다.
