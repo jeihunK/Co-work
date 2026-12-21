@@ -20,6 +20,7 @@ import type {
   TtsProvider,
 } from '../types/episode'
 import { SAMPLE_SCENE_PREVIEWS } from '../data/sampleEpisode'
+import { buildPipelineCliCommand } from '../lib/pipelineCli'
 import {
   deriveYouTubeChapters,
   formatChaptersText,
@@ -224,7 +225,7 @@ export function RenderPreviewPanel({
   }
 
   const episodeSlug = episode.id || 'episode'
-  const cliCommand = `# 1. Generate 16:9 scene PNGs (offline placeholder or openai/gemini)\npython -m pipeline.images ${episodeSlug}.json --provider placeholder --output-dir build/${episodeSlug}\n\n# 2. Render 1080p MP4 + senior-readable SRT/ASS + chapters.txt\npython -m pipeline render --input ${episodeSlug}.json --output build/${episodeSlug}/out`
+  const cliCommand = buildPipelineCliCommand(episodeSlug)
 
   const copyCliCommand = async () => {
     try {

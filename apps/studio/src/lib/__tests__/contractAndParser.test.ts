@@ -7,7 +7,10 @@ import {
   generateSrtContent,
 } from '../scriptParser'
 import { toCanonicalManifest, validateEpisodeManifest } from '../schemaValidator'
+import { buildPipelineCliCommand } from '../pipelineCli'
 import { CODEX_EP01_DEMO, SAMPLE_EPISODE_01 } from '../../data/sampleEpisode'
+import ep01DemoFixture from '../../../../../samples/ep01-demo/episode.json'
+import mediaSmokeFixture from '../../../../../examples/media-smoke/episode.json'
 
 describe('shared/schemas/episode.schema.json contract', () => {
   it('validates the full 8-scene Studio Sample Episode #1 export', () => {
@@ -17,6 +20,19 @@ describe('shared/schemas/episode.schema.json contract', () => {
     expect(result.errors).toEqual([])
     expect(manifest.scenes).toHaveLength(8)
     expect('previewUrl' in manifest.scenes[0]).toBe(false)
+  })
+
+  it('validates the checked-in samples/ep01-demo/episode.json fixture', () => {
+    const result = validateEpisodeManifest(ep01DemoFixture)
+    expect(result.valid).toBe(true)
+    expect(result.errors).toEqual([])
+    expect(ep01DemoFixture.scenes).toHaveLength(3)
+  })
+
+  it('validates the checked-in examples/media-smoke/episode.json fixture', () => {
+    const result = validateEpisodeManifest(mediaSmokeFixture)
+    expect(result.valid).toBe(true)
+    expect(result.errors).toEqual([])
   })
 
   it('validates the Codex PR #6 samples/ep01-demo/episode.json fixture', () => {
@@ -156,5 +172,14 @@ describe('Korean script parser and SRT/chapter generation', () => {
   it('flags malformed script directives', () => {
     const analysis = analyzeScript('안녕하세요 [알수없는태그] 반갑습니다.')
     expect(analysis.issues.length).toBeGreaterThan(0)
+  })
+})
+
+describe('Studio local pipeline CLI', () => {
+  it('generates scene images next to the exported manifest the renderer reads', () => {
+    const command = buildPipelineCliCommand('ep01')
+    expect(command).toContain('python -m pipeline.images ep01.json --provider placeholder')
+    expect(command).not.toContain('--output-dir')
+    expect(command).toContain('python -m pipeline render --input ep01.json --output build/ep01/out')
   })
 })
