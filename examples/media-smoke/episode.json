@@ -1,0 +1,8 @@
+{
+  "title": "저녁의 편지",
+  "narration": "오래된 서랍에서 편지 한 장을 찾았어요. [잠시 멈춤 1.5초][MID-ROLL: 편지] 먼 길을 돌아 오늘에야 도착한 마음이었죠. [잠시 멈춤 2.4초] 창밖으로 겨울 저녁의 불빛이 번졌습니다.",
+  "scenes": [
+    {"title": "서랍 속 편지", "image": "letter.png", "ken_burns": "zoom_in"},
+    {"title": "겨울의 창", "image": "window.png", "ken_burns": "zoom_out"}
+  ]
+}
