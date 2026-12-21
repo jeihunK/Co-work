@@ -1,0 +1,11 @@
+{
+  "name": "co-work-senior-romance-studio",
+  "private": true,
+  "description": "Korean Senior Romance Long-Form YouTube Video Automation monorepo (Studio UI + Shared Schema + Python Pipeline)",
+  "scripts": {
+    "dev": "npm --prefix apps/studio run dev",
+    "build": "npm --prefix apps/studio run build",
+    "preview": "npm --prefix apps/studio run preview",
+    "test": "npm --prefix apps/studio run test"
+  }
+}

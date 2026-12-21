@@ -1,0 +1,268 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jeihunK/Co-work/blob/main/shared/schemas/episode.schema.json",
+  "title": "Senior Romance Episode Manifest",
+  "description": "Shared JSON contract between apps/studio (Web Studio UI) and pipeline/ (Python media & image engine) for Korean senior romance long-form 16:9 YouTube audio-story videos.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["title", "narration", "scenes"],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "enum": ["1.0"],
+      "default": "1.0",
+      "description": "Optional contract version identifier."
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+      "description": "Optional URL-safe episode identifier (e.g., ep01)."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S",
+      "description": "Primary Korean episode title."
+    },
+    "narration": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S",
+      "description": "Full Korean narration script. Supports [잠시 멈춤 X초] pause cues, [MID-ROLL] or [MID-ROLL: label] ad-break markers (logged, never spoken), [CHAPTER: label] / [장: label], and Markdown # chapter headings."
+    },
+    "scenes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/scene"
+      },
+      "description": "Ordered 16:9 storyboard scenes. Long-form episodes typically use 8-12 scenes; short demos may use 1 or more."
+    },
+    "audio": {
+      "$ref": "#/$defs/audioConfig"
+    },
+    "subtitles": {
+      "$ref": "#/$defs/subtitleConfig"
+    },
+    "metadata": {
+      "$ref": "#/$defs/youtubeMetadata"
+    }
+  },
+  "$defs": {
+    "relativePath": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\\\:\\r\\n]+$",
+      "description": "Relative POSIX-style path inside the episode directory without parent traversal or drive prefixes."
+    },
+    "scene": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "image"],
+      "dependentRequired": {
+        "start_seconds": ["end_seconds"],
+        "end_seconds": ["start_seconds"]
+      },
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+          "description": "Optional stable scene identifier (e.g., scene-01)."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S",
+          "description": "Short Korean scene title used for chapter labels and storyboard cards."
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S",
+          "description": "16:9 AI scene image prompt. Required when generating scene artwork via pipeline.images."
+        },
+        "image": {
+          "$ref": "#/$defs/relativePath",
+          "description": "Relative path to the 16:9 scene image file inside the episode folder (e.g., images/scene-01.png)."
+        },
+        "ken_burns": {
+          "type": "string",
+          "enum": ["zoom_in", "zoom_out", "static"],
+          "default": "zoom_in",
+          "description": "Gentle camera motion applied to the 16:9 scene image during FFmpeg composition."
+        },
+        "start_seconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Optional explicit start timestamp in seconds. When used, every scene should provide contiguous start_seconds and end_seconds; omit both to auto-fit narration duration."
+        },
+        "end_seconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Optional explicit end timestamp in seconds (must be strictly greater than start_seconds)."
+        }
+      }
+    },
+    "audioConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tts_provider": {
+          "type": "string",
+          "enum": ["edge", "openai", "elevenlabs", "recorded"],
+          "default": "edge",
+          "description": "Speech synthesis provider used by the Python pipeline."
+        },
+        "voice": {
+          "type": "string",
+          "minLength": 1,
+          "default": "ko-KR-SunHiNeural",
+          "description": "Provider-specific Korean narrator voice identifier."
+        },
+        "rate": {
+          "type": "string",
+          "pattern": "^[+-]?\\d+(?:\\.\\d+)?%$",
+          "default": "-8%",
+          "description": "Speaking rate adjustment (slightly slower for 50+ listeners)."
+        },
+        "bgm_path": {
+          "$ref": "#/$defs/relativePath",
+          "description": "Optional relative path to ambient background music audio."
+        },
+        "bgm_volume_db": {
+          "type": "number",
+          "minimum": -60,
+          "maximum": 0,
+          "default": -22,
+          "description": "Target background music level in dB under narration (auto-ducked)."
+        }
+      }
+    },
+    "subtitleConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "font_family": {
+          "type": "string",
+          "minLength": 1,
+          "default": "Noto Sans KR",
+          "description": "Bold Korean typeface for senior-readable mobile and TV captions."
+        },
+        "font_size": {
+          "type": "integer",
+          "minimum": 24,
+          "maximum": 96,
+          "default": 58,
+          "description": "Burned-in ASS subtitle size in 1080p pixels."
+        },
+        "max_lines": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2,
+          "default": 2,
+          "description": "Maximum subtitle lines shown on screen simultaneously."
+        },
+        "high_contrast": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enables high-contrast warm white/yellow text with thick dark outline and semi-transparent backdrop box."
+        }
+      }
+    },
+    "chapter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["timestamp_seconds", "label"],
+      "properties": {
+        "timestamp_seconds": {
+          "type": "number",
+          "minimum": 0
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        }
+      }
+    },
+    "monetization": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "adsense_region": {
+          "type": "string",
+          "const": "US",
+          "default": "US",
+          "description": "U.S.-registered YouTube AdSense monetization setup."
+        },
+        "super_thanks_enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Include YouTube Super Thanks supporter prompt in description and pinned comment."
+        },
+        "affiliate_cta": {
+          "type": "string",
+          "enum": ["none", "iherb"],
+          "default": "none",
+          "description": "Optional U.S.-payout-friendly affiliate CTA. Coupang Partners is intentionally excluded."
+        },
+        "iherb_url": {
+          "type": "string",
+          "format": "uri",
+          "description": "Optional iHerb referral/affiliate link when affiliate_cta is set to iherb."
+        }
+      }
+    },
+    "youtubeMetadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "titles": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["A", "B"],
+          "properties": {
+            "A": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S",
+              "description": "Primary A/B test Korean title variant."
+            },
+            "B": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S",
+              "description": "Alternative A/B test Korean title variant."
+            }
+          }
+        },
+        "description": {
+          "type": "string",
+          "description": "Copy-ready YouTube video description."
+        },
+        "pinned_comment": {
+          "type": "string",
+          "description": "Copy-ready engagement and Super Thanks pinned comment template."
+        },
+        "chapters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/chapter"
+          },
+          "description": "Optional YouTube chapter timeline (auto-computed by pipeline or Studio when omitted)."
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Optional YouTube discovery tags."
+        },
+        "monetization": {
+          "$ref": "#/$defs/monetization"
+        }
+      }
+    }
+  }
+}
